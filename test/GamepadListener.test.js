@@ -201,6 +201,49 @@ describe('GamepadListener', () => {
         });
     });
 
+    test.each([
+        ['Gamepad A', 1, 2],
+        ['Gamepad A', 1, 1],
+        ['Xbox 360 Controller', 1, 2],
+        ['Xbox 360 Controller', 2, 1],
+    ])('Replaces %s (axes=%i, buttons=%i) between polls', (id, axes, buttons) => {
+        reset();
+        const listener = new GamepadListener({}, [XboxMapping]);
+        const first = new Gamepad(axes, buttons, id);
+        const replacement = new Gamepad(1, 1, 'Xbox 360 Controller');
+        const events = [];
+
+        for (const type of ['connected', 'disconnected', 'axis', 'button']) {
+            listener.on(`gamepad:${type}`, event => events.push(event));
+        }
+
+        connect(first);
+        connect(new Gamepad());
+        listener.update();
+        events.length = 0;
+
+        disconnect(first);
+        replacement.buttons[0].press();
+        connect(replacement);
+        listener.update();
+
+        expect(events).toEqual([
+            { type: 'gamepad:disconnected', detail: { index: 0 } },
+            { type: 'gamepad:connected', detail: { index: 0, gamepad: replacement, mapping: 'Xbox' } },
+        ]);
+        expect(events[1].detail.gamepad).toBe(replacement);
+
+        // A new snapshot of the same controller should only report input changes.
+        const snapshot = new Gamepad(1, 1, replacement.id);
+        disconnect(replacement);
+        connect(snapshot);
+        listener.update();
+
+        expect(events).toHaveLength(3);
+        expect(events[2]).toMatchObject({ type: 'gamepad:button', detail: { index: 0, label: 'A', value: 0 } });
+        expect(events[2].detail.gamepad).toBe(snapshot);
+    });
+
     describe('GamepadListener options', () => {
         // Mocking native browser feature
         const gamepad = new Gamepad(1, 1, 'Xbox 360 Controller');
