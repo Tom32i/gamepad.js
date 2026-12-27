@@ -50,16 +50,23 @@ export default class GamepadListener extends EventEmitter {
     }
 
     discover(gamepad, index) {
+        const handler = this.handlers[index];
+
+        if (handler && (
+            !gamepad ||
+            handler.gamepad.id !== gamepad.id ||
+            handler.buttons.length !== gamepad.buttons.length ||
+            handler.axes.length !== gamepad.axes.length
+        )) {
+            this.removeGamepad(index);
+        }
+
         if (gamepad) {
             if (this.handlers[index] === null) {
                 this.registerHandler(index, gamepad);
             }
 
             this.handlers[index].update(gamepad);
-        } else {
-            if (this.handlers[index]) {
-                this.removeGamepad(index);
-            }
         }
     }
 
